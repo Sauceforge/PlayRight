@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "test.local": "dotenvx run --env-file=.env.local --env-file=.env -- npm test",
-    "lint": "eslint . --fix",
+    "lint": "eslint . --ignore-pattern eslint.config.mjs --fix",
     "format": "prettier '**/*.{js,ts,json}' --write",
     "prepare": "husky",
     "test": "npx playwright test --project=rover-rush"
@@ -18,11 +18,11 @@
     "@eslint/js": "^9.39.5",
     "@types/mssql": "^9.1.11",
     "@types/node": "^24.19.5",
-    "@typescript-eslint/eslint-plugin": "^8.75.0",
-    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-playwright": "^2.12.2",
+    "eslint-plugin-playwright": "^2.12.3",
     "eslint-plugin-prettier": "^5.5.7",
     "husky": "^9.1.7",
     "prettier": "3.10.3"
