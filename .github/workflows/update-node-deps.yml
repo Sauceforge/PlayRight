@@ -30,6 +30,24 @@ jobs:
           node-version: "24"
           cache: npm
 
+      - name: Remediate ESLint configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          CURRENT_LINT=$(node -p 'require("./package.json").scripts?.lint ?? ""')
+
+          if [[ "$CURRENT_LINT" == "eslint . --fix" ]]; then
+            echo "Correcting ESLint typed configuration exclusion."
+
+            npm pkg set "scripts.lint=eslint . --ignore-pattern eslint.config.mjs --fix"
+          else
+            echo "No ESLint remediation required."
+          fi
+
+          echo "Current lint command:"
+          npm pkg get scripts.lint
+
       - name: Update dependencies within current major versions
         shell: bash
         run: |
@@ -53,14 +71,14 @@ jobs:
         run: npx playwright install --with-deps
 
       - name: Run lint
-        run: npm run lint --if-present
+        run: npm run lint
 
       - name: Run TypeScript type checking
         shell: bash
         run: |
           set -euo pipefail
 
-          if npm pkg get scripts.typecheck | grep -vq '^{}$'; then
+          if node -e 'process.exit(require("./package.json").scripts?.typecheck ? 0 : 1)'; then
             npm run typecheck
           elif [ -f "tsconfig.json" ]; then
             npx tsc --noEmit
@@ -86,7 +104,7 @@ jobs:
             exit 1
           fi
 
-      - name: Commit and push dependency updates
+      - name: Commit and push dependency updates and remediation
         shell: bash
         run: |
           set -euo pipefail
@@ -97,15 +115,14 @@ jobs:
           git add -- package.json package-lock.json
 
           if git diff --cached --quiet; then
-            echo "No Node dependency updates were found."
+            echo "No dependency updates or remediation required."
             exit 0
           fi
 
           git diff --cached --stat
           git diff --cached -- package.json
 
-          git commit -m "Update Node dependencies"
-          git pull --rebase origin main
+          git commit -m "Update Node dependencies and apply configuration remediation"
           git push origin HEAD:main
 
-          echo "Node dependency updates committed successfully."
+          echo "All validated changes committed successfully."
