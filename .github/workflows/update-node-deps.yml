@@ -18,17 +18,17 @@ jobs:
 
     steps:
       - name: Checkout main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: "24"
+          cache: npm
 
       - name: Update dependencies within current major versions
         shell: bash
@@ -41,19 +41,19 @@ jobs:
 
           npm install
 
+      - name: Report dependency versions
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          npm ls --depth=0
+          git diff -- package.json
+
       - name: Install Playwright browsers and system dependencies
         run: npx playwright install --with-deps
 
       - name: Run lint
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if npm pkg get scripts.lint | grep -vq '^{}$'; then
-            npm run lint
-          else
-            echo "No lint script is defined; skipping lint."
-          fi
+        run: npm run lint --if-present
 
       - name: Run TypeScript type checking
         shell: bash
@@ -65,22 +65,26 @@ jobs:
           elif [ -f "tsconfig.json" ]; then
             npx tsc --noEmit
           else
-            echo "No typecheck script or tsconfig.json was found; skipping."
+            echo "No TypeScript type checking configured."
           fi
 
       - name: Run build
+        run: npm run build --if-present
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      - name: Verify no uncommitted source changes
         shell: bash
         run: |
           set -euo pipefail
 
-          if npm pkg get scripts.build | grep -vq '^{}$'; then
-            npm run build
-          else
-            echo "No build script is defined; skipping build."
+          if ! git diff --exit-code -- . \
+            ':!package.json' \
+            ':!package-lock.json'; then
+            echo "::error::Validation modified source files."
+            exit 1
           fi
-
-      - name: Run Playwright tests
-        run: npx playwright test
 
       - name: Commit and push dependency updates
         shell: bash
@@ -97,15 +101,11 @@ jobs:
             exit 0
           fi
 
-          echo "Dependency changes:"
           git diff --cached --stat
           git diff --cached -- package.json
 
           git commit -m "Update Node dependencies"
-
-          # The checkout action has already configured authenticated Git access
-          # using this workflow's GITHUB_TOKEN.
           git pull --rebase origin main
           git push origin HEAD:main
 
-          echo "Node dependency updates were committed and pushed to main."
+          echo "Node dependency updates committed successfully."
